@@ -1,0 +1,41 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Virtual environments
+venv/
+venv_old/
+.venv/
+
+# Secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+secrets/
+*.pem
+*.key
+
+# Git and editors
+.git/
+.vscode/
+
+# Logs
+logs/
+*.log
+
+# Generated data
+data/raw/
+data/processed/
+
+# Backups
+*.bak
+*.backup
+*.old
+
+# Temporary files
+test_download/
+.DS_Store
+Thumbs.db

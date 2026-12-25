@@ -1,0 +1,26 @@
+﻿global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+
+  - job_name: "cybersentinel-api"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8000"]
+
+  - job_name: "cybersentinel-worker-1"
+    static_configs:
+      - targets: ["worker1:9101"]
+
+  - job_name: "cybersentinel-worker-2"
+    static_configs:
+      - targets: ["worker2:9101"]
+
+  - job_name: "cybersentinel-worker-3"
+    static_configs:
+      - targets: ["worker3:9101"]
+
+  - job_name: "docker-containers"
+    static_configs:
+      - targets: ["cadvisor:8080"]

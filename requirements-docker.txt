@@ -1,0 +1,12 @@
+﻿requests
+python-dotenv
+pandas
+pydantic
+loguru
+fastapi
+uvicorn
+sqlalchemy
+psycopg[binary]
+pika
+numpy
+prometheus-client

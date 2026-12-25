@@ -1,0 +1,285 @@
+
+services:
+
+  # -----------------------------------
+  # 1. POSTGRESQL DATABASE
+  # -----------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: cybersentinel-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    mem_limit: 512m
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+
+  # -----------------------------------
+  # 2. RABBITMQ MESSAGE BROKER
+  # -----------------------------------
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: cybersentinel-rabbitmq
+    restart: unless-stopped
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    mem_limit: 384m
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+
+  # -----------------------------------
+  # 3. FASTAPI BACKEND
+  # -----------------------------------
+  api:
+    build: .
+    image: cybersentinel-app:latest
+    container_name: cybersentinel-api
+    restart: unless-stopped
+
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+    env_file:
+      - .env
+
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+    mem_limit: 256m
+
+
+  # -----------------------------------
+  # 4. PIPELINE SCHEDULER
+  # -----------------------------------
+  scheduler:
+    image: cybersentinel-app:latest
+    container_name: cybersentinel-scheduler
+    restart: unless-stopped
+
+    command: ["python", "-m", "pipeline.scheduler"]
+
+    env_file:
+      - .env
+
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      PIPELINE_INTERVAL_SECONDS: 7200
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+    mem_limit: 192m
+
+
+  # -----------------------------------
+  # 5. DISTRIBUTED WORKER 1
+  # -----------------------------------
+  worker1:
+    image: cybersentinel-app:latest
+    container_name: cybersentinel-worker-1
+    restart: unless-stopped
+
+    command: ["python", "-m", "workers.worker"]
+
+    env_file:
+      - .env
+
+    environment:
+      WORKER_ID: worker-1
+      DB_HOST: postgres
+      DB_PORT: 5432
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+    mem_limit: 192m
+
+
+  # -----------------------------------
+  # 6. DISTRIBUTED WORKER 2
+  # -----------------------------------
+  worker2:
+    image: cybersentinel-app:latest
+    container_name: cybersentinel-worker-2
+    restart: unless-stopped
+
+    command: ["python", "-m", "workers.worker"]
+
+    env_file:
+      - .env
+
+    environment:
+      WORKER_ID: worker-2
+      DB_HOST: postgres
+      DB_PORT: 5432
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+    mem_limit: 192m
+
+
+  # -----------------------------------
+  # 7. DISTRIBUTED WORKER 3
+  # -----------------------------------
+  worker3:
+    image: cybersentinel-app:latest
+    container_name: cybersentinel-worker-3
+    restart: unless-stopped
+
+    command: ["python", "-m", "workers.worker"]
+
+    env_file:
+      - .env
+
+    environment:
+      WORKER_ID: worker-3
+      DB_HOST: postgres
+      DB_PORT: 5432
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+    mem_limit: 192m
+
+
+
+  # -----------------------------------
+  # 8. PROMETHEUS MONITORING
+  # -----------------------------------
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: cybersentinel-prometheus
+    restart: unless-stopped
+
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=7d"
+
+    ports:
+      - "127.0.0.1:9090:9090"
+
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+    mem_limit: 192m
+
+
+  # -----------------------------------
+  # 10. DOCKER CONTAINER MONITORING
+  # -----------------------------------
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    container_name: cybersentinel-cadvisor
+    restart: unless-stopped
+    privileged: true
+    ports:
+      - "127.0.0.1:8085:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    devices:
+      - /dev/kmsg
+    mem_limit: 128m
+
+
+  # -----------------------------------
+  # 9. GRAFANA DASHBOARDS
+  # -----------------------------------
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: cybersentinel-grafana
+    restart: unless-stopped
+
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+
+    ports:
+      - "127.0.0.1:3000:3000"
+
+    volumes:
+      - grafana_data:/var/lib/grafana
+
+    depends_on:
+      - prometheus
+
+    mem_limit: 256m
+
+
+# -----------------------------------
+# PERSISTENT VOLUMES
+# -----------------------------------
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  prometheus_data:
+  grafana_data:

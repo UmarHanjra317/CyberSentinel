@@ -1,0 +1,10 @@
+﻿apiVersion: 1
+providers:
+  - name: CyberSentinel
+    orgId: 1
+    folder: CyberSentinel
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

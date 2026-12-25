@@ -1,0 +1,85 @@
+{
+  "uid": "cybersentinel-monitor",
+  "title": "CyberSentinel | System Monitoring",
+  "tags": ["cybersentinel", "security", "monitoring"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Successful Messages / Second",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 5},
+      "targets": [{"expr": "sum(rate(cybersentinel_worker_messages_total{status=\"success\"}[5m]))", "legendFormat": "Successful messages/sec"}],
+      "fieldConfig": {"defaults": {"unit": "ops", "decimals": 2}, "overrides": []},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "orientation": "auto", "textMode": "auto", "colorMode": "value", "graphMode": "area", "justifyMode": "center"}
+    },
+    {
+      "id": 2,
+      "title": "Failed Messages / Second",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 5},
+      "targets": [{"expr": "sum(rate(cybersentinel_worker_messages_total{status=\"failed\"}[5m]))", "legendFormat": "Failed messages/sec"}],
+      "fieldConfig": {"defaults": {"unit": "ops", "decimals": 3}, "overrides": []},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "orientation": "auto", "textMode": "auto", "colorMode": "value", "graphMode": "area", "justifyMode": "center"}
+    },
+    {
+      "id": 3,
+      "title": "Worker Throughput",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 9},
+      "targets": [{"expr": "sum by (worker_id) (rate(cybersentinel_worker_messages_total{status=\"success\"}[5m]))", "legendFormat": "{{worker_id}}"}],
+      "fieldConfig": {"defaults": {"unit": "ops", "decimals": 3}, "overrides": []},
+      "options": {"legend": {"displayMode": "table", "placement": "bottom"}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 4,
+      "title": "Average Message Processing Time",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 5, "w": 12, "h": 9},
+      "targets": [{"expr": "sum by (worker_id) (rate(cybersentinel_worker_processing_seconds_sum[5m])) / sum by (worker_id) (rate(cybersentinel_worker_processing_seconds_count[5m]))", "legendFormat": "{{worker_id}}"}],
+      "fieldConfig": {"defaults": {"unit": "s", "decimals": 4}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 5,
+      "title": "API Requests Per Second",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 9, "w": 12, "h": 9},
+      "targets": [{"expr": "sum by (method, endpoint) (rate(cybersentinel_api_requests_total[5m]))", "legendFormat": "{{method}} {{endpoint}}"}],
+      "fieldConfig": {"defaults": {"unit": "ops", "decimals": 3}, "overrides": []},
+      "options": {"legend": {"displayMode": "table", "placement": "bottom"}, "tooltip": {"mode": "multi"}}
+    },
+    {
+      "id": 6,
+      "title": "API 95th Percentile Response Time",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 14, "w": 12, "h": 9},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(cybersentinel_api_request_duration_seconds_bucket[5m])))", "legendFormat": "API p95"}],
+      "fieldConfig": {"defaults": {"unit": "s", "decimals": 4}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single"}}
+    },
+    {
+      "id": 7,
+      "title": "Monitoring Target Health",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 18, "w": 12, "h": 5},
+      "targets": [{"expr": "up", "legendFormat": "{{job}}"}],
+      "fieldConfig": {"defaults": {"min": 0, "max": 1, "mappings": [{"type": "value", "options": {"0": {"text": "DOWN", "color": "red"}, "1": {"text": "UP", "color": "green"}}}]}, "overrides": []},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": true}, "orientation": "horizontal", "textMode": "value_and_name", "colorMode": "background", "graphMode": "none", "justifyMode": "center"}
+    }
+  ]
+}
