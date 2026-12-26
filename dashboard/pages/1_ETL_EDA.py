@@ -1,13 +1,14 @@
 ﻿
 import streamlit as st
 import pandas as pd
+import requests
 
 from components.common import (
     configure_page,
     apply_theme,
     theme_selector,
     page_header,
-    latest_csv,
+    API_BASE,
     make_chart,
     format_number,
     display_chart,
@@ -34,47 +35,74 @@ page_header(
 
 
 # =========================================================
-# LOAD PROCESSED DATA
+# LOAD PROCESSED DATA FROM PRODUCTION API
 # =========================================================
 
-csv_file = latest_csv()
+st.subheader("Loading Threat Intelligence")
 
-if csv_file is None:
-
-    st.warning("No processed CSV file was found.")
-
-    st.info(
-        "Run the threat intelligence pipeline first. "
-        "Processed CSV files should appear in data/processed."
-    )
-
-    st.stop()
-
+BATCH_SIZE = 1000
+offset = 0
+all_records = []
 
 try:
 
-    df = pd.read_csv(
-        csv_file,
-        low_memory=False,
-    )
+    with st.spinner("Fetching indicators from Neon database..."):
 
-except (OSError, UnicodeDecodeError, pd.errors.ParserError, ValueError) as error:
+        while True:
 
-    st.error(f"Could not read the processed CSV: {error}")
+            response = requests.get(
+                f"{API_BASE}/indicators",
+                params={
+                    "limit": BATCH_SIZE,
+                    "offset": offset,
+                },
+                timeout=60,
+            )
+
+            response.raise_for_status()
+
+            records = response.json()
+
+            if not isinstance(records, list):
+                raise ValueError(
+                    "API returned an unexpected data format."
+                )
+
+            all_records.extend(records)
+
+            if len(records) < BATCH_SIZE:
+                break
+
+            offset += BATCH_SIZE
+
+except (requests.RequestException, ValueError) as error:
+
+    st.error(f"Could not load cloud indicators: {error}")
 
     st.stop()
 
+
+df = pd.DataFrame(all_records)
 
 if df.empty:
 
-    st.warning("The processed CSV contains no records.")
+    st.warning(
+        "No indicator records were found in the cloud database."
+    )
 
     st.stop()
 
 
-st.caption(f"Source file: {csv_file.name}")
+st.success(
+    f"Successfully loaded {format_number(len(df))} indicators "
+    "from the production database."
+)
 
-st.caption(f"Original dataset records: {format_number(len(df))}")
+st.caption("Data source: Vercel API → Neon PostgreSQL")
+
+st.caption(
+    f"Original dataset records: {format_number(len(df))}"
+)
 
 
 # =========================================================
@@ -131,7 +159,9 @@ with filter_col2:
             .str.upper()
         )
 
-        severities = sorted(severity_values.unique().tolist())
+        severities = sorted(
+            severity_values.unique().tolist()
+        )
 
         selected_severities = st.multiselect(
             "Threat Severity",
@@ -156,7 +186,7 @@ with filter_col3:
     st.write("")
 
     if st.button(
-        "Reset Reset Filters",
+        "Reset Filters",
         width="stretch",
     ):
 
@@ -384,7 +414,9 @@ with chart1:
 
         else:
 
-            st.info("No indicator type data is available.")
+            st.info(
+                "No indicator type data is available."
+            )
 
     else:
 
@@ -437,7 +469,9 @@ with chart2:
 
         else:
 
-            st.info("No severity data is available.")
+            st.info(
+                "No severity data is available."
+            )
 
     else:
 
@@ -537,11 +571,15 @@ if numeric_columns:
 
     else:
 
-        st.info("The selected column contains no valid numerical values.")
+        st.info(
+            "The selected column contains no valid numerical values."
+        )
 
 else:
 
-    st.info("No numerical columns are available for analysis.")
+    st.info(
+        "No numerical columns are available for analysis."
+    )
 
 
 # =========================================================
@@ -622,7 +660,7 @@ if duplicate_rows > 0:
 
     st.warning(
         f"{format_number(duplicate_rows)} duplicate rows "
-        f"were detected in the filtered dataset."
+        "were detected in the filtered dataset."
     )
 
     duplicate_df = filtered_df[
@@ -637,7 +675,9 @@ if duplicate_rows > 0:
 
 else:
 
-    st.success("No duplicate rows were detected.")
+    st.success(
+        "No duplicate rows were detected."
+    )
 
 
 # =========================================================
@@ -653,7 +693,7 @@ csv_output = filtered_df.to_csv(
 ).encode("utf-8-sig")
 
 st.download_button(
-    label="Download Download Filtered CSV",
+    label="Download Filtered CSV",
     data=csv_output,
     file_name="cybersentinel_filtered_data.csv",
     mime="text/csv",
@@ -675,4 +715,3 @@ st.caption(
     "Data Extraction | Transformation | Validation "
     "| Statistical Analysis"
 )
-
