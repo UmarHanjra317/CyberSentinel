@@ -1,4 +1,5 @@
 
+import os
 import streamlit as st
 import requests
 import matplotlib.pyplot as plt
@@ -15,7 +16,20 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 
 PROCESSED_DIR = ROOT_DIR / "data" / "processed"
 
-API_BASE = "http://127.0.0.1:8000"
+# Vercel Production API
+DEFAULT_API_BASE = (
+    "https://cybersentinel-jzovb8e79-7-all.vercel.app"
+)
+
+try:
+    API_BASE = st.secrets.get(
+        "API_BASE",
+        os.getenv("API_BASE", DEFAULT_API_BASE)
+    )
+except Exception:
+    API_BASE = os.getenv("API_BASE", DEFAULT_API_BASE)
+
+API_BASE = API_BASE.rstrip("/")
 
 DEFAULT_TIMEOUT = 8
 
@@ -62,9 +76,6 @@ def configure_page(title="CyberSentinel"):
 
 def apply_theme():
 
-    # Streamlit native theme is configured in:
-    # .streamlit/config.toml
-
     return COLORS.copy()
 
 
@@ -102,9 +113,7 @@ def theme_selector():
 def page_header(title, subtitle, icon="S"):
 
     st.title(f"{icon} {title}")
-
     st.caption(subtitle)
-
     st.divider()
 
 
@@ -113,9 +122,6 @@ def page_header(title, subtitle, icon="S"):
 # =========================================================
 
 def metric_card(label, value, color=None, description=""):
-
-    # Native Streamlit metric component.
-    # color is retained for compatibility with existing pages.
 
     with st.container(border=True):
 
@@ -132,7 +138,7 @@ def metric_card(label, value, color=None, description=""):
 
 def get_api(path, timeout=DEFAULT_TIMEOUT):
 
-    url = f"{API_BASE.rstrip('/')}/{path.lstrip('/')}"
+    url = f"{API_BASE}/{path.lstrip('/')}"
 
     try:
 
@@ -144,19 +150,15 @@ def get_api(path, timeout=DEFAULT_TIMEOUT):
         response.raise_for_status()
 
         try:
-
             return response.json(), None
 
         except ValueError:
-
             return None, "API returned an invalid JSON response."
 
     except requests.Timeout:
-
         return None, "API request timed out."
 
     except requests.ConnectionError:
-
         return None, "Cannot connect to CyberSentinel API."
 
     except requests.HTTPError as error:
@@ -170,7 +172,6 @@ def get_api(path, timeout=DEFAULT_TIMEOUT):
         return None, f"API HTTP error: {status}"
 
     except requests.RequestException as error:
-
         return None, f"API request failed: {error}"
 
 
@@ -180,7 +181,7 @@ def get_api(path, timeout=DEFAULT_TIMEOUT):
 
 def post_api(path, timeout=15):
 
-    url = f"{API_BASE.rstrip('/')}/{path.lstrip('/')}"
+    url = f"{API_BASE}/{path.lstrip('/')}"
 
     try:
 
@@ -192,21 +193,15 @@ def post_api(path, timeout=15):
         response.raise_for_status()
 
         try:
-
             return response.json(), None
 
         except ValueError:
-
-            return {
-                "message": response.text
-            }, None
+            return {"message": response.text}, None
 
     except requests.Timeout:
-
         return None, "API request timed out."
 
     except requests.ConnectionError:
-
         return None, "Cannot connect to CyberSentinel API."
 
     except requests.HTTPError as error:
@@ -220,7 +215,6 @@ def post_api(path, timeout=15):
         return None, f"API HTTP error: {status}"
 
     except requests.RequestException as error:
-
         return None, f"API request failed: {error}"
 
 
@@ -250,7 +244,6 @@ def latest_csv():
         )
 
     except OSError:
-
         return None
 
 
@@ -271,13 +264,11 @@ def format_number(value):
             return "-"
 
         if number == number.to_integral_value():
-
             return f"{int(number):,}"
 
         return f"{number:,.2f}".rstrip("0").rstrip(".")
 
     except (InvalidOperation, ValueError, TypeError):
-
         return str(value)
 
 
@@ -295,7 +286,6 @@ def make_chart(figsize=(9, 4)):
     )
 
     fig.patch.set_facecolor(colors["CARD"])
-
     ax.set_facecolor(colors["CARD"])
 
     ax.tick_params(
@@ -305,13 +295,10 @@ def make_chart(figsize=(9, 4)):
     )
 
     ax.xaxis.label.set_color(colors["TEXT"])
-
     ax.yaxis.label.set_color(colors["TEXT"])
-
     ax.title.set_color(colors["TEXT"])
 
     for spine in ax.spines.values():
-
         spine.set_color(colors["BORDER"])
 
     ax.grid(
@@ -367,13 +354,10 @@ def show_api_status():
     data, error = get_api("/health")
 
     if error:
-
         st.sidebar.error("API Offline")
-
         return False
 
     st.sidebar.success("API Connected")
-
     return True
 
 
@@ -393,4 +377,3 @@ def platform_footer():
         "Threat Intelligence | ETL | PostgreSQL | RabbitMQ "
         "| Distributed Workers"
     )
- 
