@@ -1,4 +1,5 @@
-import os
+﻿import os
+import tempfile
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -17,9 +18,15 @@ FETCH_INTERVAL = int(os.getenv("FETCH_INTERVAL", "300"))
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 MAX_PAGES = int(os.getenv("MAX_PAGES", "3"))
 
-RAW_DIR = ROOT_DIR / "data" / "raw"
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
-LOG_DIR = ROOT_DIR / "logs"
+# Use writable temporary storage on Vercel.
+if os.getenv("VERCEL") == "1":
+    DATA_ROOT = Path(tempfile.gettempdir()) / "cybersentinel"
+else:
+    DATA_ROOT = ROOT_DIR
+
+RAW_DIR = DATA_ROOT / "data" / "raw"
+PROCESSED_DIR = DATA_ROOT / "data" / "processed"
+LOG_DIR = DATA_ROOT / "logs"
 
 for directory in [RAW_DIR, PROCESSED_DIR, LOG_DIR]:
     directory.mkdir(parents=True, exist_ok=True)
